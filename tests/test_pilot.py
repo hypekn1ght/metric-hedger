@@ -44,6 +44,7 @@ class PilotTests(unittest.TestCase):
 
     def send(self, connection, order, client_id, deadline, *, symbol, time_in_force):
         self.assertEqual(time_in_force, "FOK")
+        self.assertLessEqual(deadline - time.monotonic(), 5)
         self.assertEqual(order.reduce_only, order.side == "BUY")
         self.assertEqual(order.quantity, D(".1"))
         self.sends.append(order.side)

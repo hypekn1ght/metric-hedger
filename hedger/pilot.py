@@ -1,6 +1,5 @@
 """Run one capped CRCL production pilot and unwind its test exposure."""
 
-from contextlib import suppress
 from dataclasses import replace
 from datetime import datetime, timezone
 import hashlib
@@ -24,6 +23,7 @@ CAP = D("10")
 REPRICE_LIMIT = D("0.01")
 MAX_TAKER_FEE = D("0.001")
 PILOT_QUANTITY = D("0.1")
+RECEIPT_TIMEOUT = 5
 RETRY_ERRORS = (HedgeError, OSError, WebSocketException)
 LOG = logging.getLogger("hedger.pilot")
 
@@ -157,26 +157,6 @@ def closeout_report(api, store, opening, report):
     return 0
 
 
-def poll_reconciliation(worker, store, api, report):
-    for attempt in range(6):
-        pending, = store.unresolved()
-        with suppress(TimeoutError, OSError):
-            if worker.reconcile(pending, api.account((SYMBOL,))):
-                order = store.read_dashboard()["order"]
-                result = json.loads(order["result"])
-                filled = D(str(result["filled"]))
-                report("filled" if filled > 0 else "no_fill", venue_status=result["status"],
-                       filled=str(filled), client_id=order["client_id"])
-                print(f"\nProduction result · {result['status']} · {filled:f} of {order['quantity']} units filled.")
-                print("QFEX position reconciliation passed.")
-                return 0 if filled > 0 else 1
-        if attempt < 5:
-            time.sleep(2)
-    report("unresolved")
-    print("Production outcome is unresolved. This session can keep checking the saved order.")
-    return None
-
-
 def filled(row):
     return decimal(json.loads(row["result"])["filled"]) if row else decimal(0)
 
@@ -193,7 +173,8 @@ def execute(store, api, ws, deadline, order, position, report):
     report("checking_order", side=order.side, quantity=str(order.quantity), price=str(order.price), client_id=client_id)
     print(f"Submitting {order.side} {order.quantity:f} {SYMBOL} with limit {order.price:f}.", flush=True)
     try:
-        result = api.send_authenticated_order(ws, order, client_id, deadline, symbol=SYMBOL, time_in_force="FOK")
+        result = api.send_authenticated_order(ws, order, client_id, min(deadline, time.monotonic() + RECEIPT_TIMEOUT),
+                                              symbol=SYMBOL, time_in_force="FOK")
     except Exception:
         print("Order response interrupted. Looking up the saved order ID before any other submission.", flush=True)
     else:
@@ -219,7 +200,8 @@ def execute_worker_open(config, store, api, ws, deadline, proposed, report):
         report("checking_order", side=order.side, quantity=str(order.quantity), price=str(order.price),
                client_id=client_id, via_worker=True)
         print(f"Hourly worker submitting {order.side} {order.quantity:f} {SYMBOL} at limit {order.price:f}.", flush=True)
-        return api.send_authenticated_order(ws, order, client_id, deadline, symbol=symbol, time_in_force="FOK")
+        return api.send_authenticated_order(ws, order, client_id, min(deadline, time.monotonic() + RECEIPT_TIMEOUT),
+                                            symbol=symbol, time_in_force="FOK")
 
     venue = SimpleNamespace(reference=dict, market=lambda *_: market, account=api.account,
                             history=api.history, submit=submit)
@@ -233,17 +215,22 @@ def wait_for_order(store, api, report):
     config = SimpleNamespace(assets=(SimpleNamespace(symbol=SYMBOL),))
     worker = Worker(config, store, {}, api)
     while store.unresolved():
+        pending, = store.unresolved()
         try:
-            if poll_reconciliation(worker, store, api, report) is not None:
-                return
-        except RETRY_ERRORS as error:
-            report("order_reconciliation_retry", reason=str(error) if isinstance(error, HedgeError) else type(error).__name__)
-        try:
-            position = api.account((SYMBOL,)).positions[SYMBOL]
+            portfolio = api.account((SYMBOL,))
         except RETRY_ERRORS:
             time.sleep(2)
             continue
-        pending, = store.unresolved()
+        try:
+            if worker.reconcile(pending, portfolio):
+                row = latest(store)
+                result = json.loads(row["result"])
+                report("filled" if decimal(result["filled"]) else "no_fill", venue_status=result["status"],
+                       filled=str(result["filled"]), client_id=row["client_id"])
+                return
+        except RETRY_ERRORS as error:
+            report("order_reconciliation_retry", reason=str(error) if isinstance(error, HedgeError) else type(error).__name__)
+        position = portfolio.positions[SYMBOL]
         quantity = decimal(pending["quantity"])
         before = decimal(pending["position_before"])
         expected = before - quantity if pending["side"] == "SELL" else before + quantity

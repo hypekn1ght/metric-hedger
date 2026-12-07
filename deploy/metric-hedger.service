@@ -1,0 +1,25 @@
+[Unit]
+Description=Metric LP and QFEX hedge worker
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=metric-hedger
+Group=metric-hedger
+ExecStart=/opt/metric-hedger/venv/bin/metric-hedger --config /etc/metric-hedger/config.toml run
+StateDirectory=metric-hedger
+StateDirectoryMode=0750
+LoadCredentialEncrypted=qfex-public-key
+LoadCredentialEncrypted=qfex-secret-key
+UMask=0027
+Restart=on-failure
+RestartSec=10s
+TimeoutStopSec=45s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

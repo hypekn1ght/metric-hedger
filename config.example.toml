@@ -1,0 +1,41 @@
+[runtime]
+mode = "shadow"
+enable_live_orders = false
+sample_seconds = 60
+state_dir = "/var/lib/metric-hedger"
+# net_capital_usd = "8500" # Optional combined net contributions
+
+[metric]
+chain_id = 56
+pool = "0xdC2b2F96bC1eb01E7286C688d5354e081AF188C4"
+owner = "0x0000000000000000000000000000000000000001"
+salts = ["0"]
+equity_token = "0x80f3D493EBCe97e343c53D29a137942416B4ffC0"
+stable_token = "0x55d398326f99059fF775485246999027B3197955"
+rpc_url = "https://bsc-dataseed.bnbchain.org"
+confirmations = 8
+shares_per_token = "1"
+multiplier = "bstocks-ui"
+stable_usd_assumption = "1"
+mapping_verified = false
+
+[qfex]
+symbol = "CRCL-USD"
+account_id = "00000000-0000-0000-0000-000000000000"
+shares_per_unit = "1"
+# With systemd, credentials are loaded via LoadCredentialEncrypted.
+# public_key_file = "/secure/path/qfex-public-key"
+# secret_key_file = "/secure/path/qfex-secret-key"
+
+# Example limits for the shadow run. Review them against live collateral and loss budget.
+[risk]
+tolerance_usd = "25"
+alert_exposure_usd = "150"
+max_short_usd = "4000"
+max_order_usd = "10"
+min_free_margin_usd = "1000"
+reserve_fraction = "1"
+max_slippage_bps = "15"
+max_spread_bps = "35"
+max_basis_bps = "100"
+max_data_age_seconds = 75

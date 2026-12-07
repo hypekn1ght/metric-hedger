@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "metric-hedger"
+version = "0.2.2"
+description = "Metric LP inventory monitor and QFEX hedge worker"
+requires-python = ">=3.11"
+dependencies = ["eth-abi>=5,<6", "eth-hash[pycryptodome]>=0.7,<1", "rich>=14,<16", "websockets>=15,<17"]
+
+[project.scripts]
+metric-hedger = "hedger.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["hedger*"]

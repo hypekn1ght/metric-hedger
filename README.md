@@ -97,6 +97,14 @@ The dashboard's LP value uses Metric's marginal liquidation-side quote and the c
 
 The worker sends price-capped IOC orders. Buybacks use reduce-only. A stale sample is retried within the hour. The worker checks the subaccount again immediately before sending and skips the order if positions, margin, or pending orders invalidate the plan. A client order ID and intent are committed before sending. On restart, the process checks QFEX history and position before it can submit again. For an unresolved order, inspect the client ID in QFEX and preserve the SQLite ledger. A missing history row alone cannot establish that an order was never received.
 
+## Run the capped production pilot
+
+The explicit `pilot` command places real orders in the configured QFEX subaccount. Use a funded, flat, dedicated subaccount and a CRCL-only shadow config with existing trade-enabled credentials. Assign a private directory for pilot receipts, separate from the shadow ledger. The command attempts one 0.1-unit fill-or-kill short and immediately works a reduce-only buyback after the opening is confirmed. Each leg is capped at 10 USDC including a fee reserve. When a buyback expires unfilled, the pilot checks the saved order and retries from a fresh book. Rerun with the same state directory to reconcile or resume the existing pilot.
+
+```bash
+.venv/bin/metric-hedger --config config.local.toml pilot --state-dir "$PWD/.pilot-state"
+```
+
 Run the test suite with `python -m unittest discover -s tests -v`. The market integration expects the published QFEX 2026-10-29 REST contract and private order-entry WebSocket. Each ticker supports one or more Metric pools in the supported chains and one QFEX USD equity perpetual.
 
 [Metric contract addresses](https://docs.metric.xyz/reference/contract-addresses) · [QFEX API](https://docs.qfex.com/api-reference/introduction) · [QFEX credentials](https://docs.qfex.com/api-reference/api-keys) · [bStocks corporate actions](https://www.binance.com/en-KZ/support/faq/detail/f0c03cd6509a4085b4cce1636f16be38)

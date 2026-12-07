@@ -17,6 +17,7 @@ from .dashboard import render
 from .demo import DEMO_IDENTITY, seed
 from .metric import Metric, discover
 from .model import HedgeError
+from .pilot import run_pilot
 from .qfex import QFEX
 from .store import Store
 from .worker import portfolio_snapshot, read_inputs, run
@@ -84,6 +85,8 @@ def main():
     parser.add_argument("--config", default="/etc/metric-hedger/config.toml")
     cmds = parser.add_subparsers(dest="command", required=True)
     cmds.add_parser("run", help="Run hourly hedge decisions and frequent monitoring").add_argument("--once", action="store_true")
+    cmds.add_parser("pilot", help="Run or resume the capped CRCL production round trip").add_argument(
+        "--state-dir", type=Path, required=True, help="Separate private directory for pilot receipts")
     cmds.add_parser("dashboard", help="Watch your local position ledger").add_argument("--once", action="store_true")
     cmds.add_parser("demo", help="Open the dashboard using simulated positions")
     cmds.add_parser("public", help="Inspect live Metric inventory and public QFEX price").add_argument("--json", action="store_true")
@@ -106,6 +109,9 @@ def main():
         if args.command == "run":
             logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
             run(config, args.once, hook("heartbeat-url"), hook("alert-url"))
+        elif args.command == "pilot":
+            logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+            return run_pilot(config, args.state_dir)
         elif args.command == "dashboard":
             dashboard(console, config.state_dir, config.identity, config.mode, config.paused_path,
                       config.sample_seconds * 2 + 30, args.once, config.legacy_identities)

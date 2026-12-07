@@ -43,6 +43,8 @@ class StrategyTests(unittest.TestCase):
     def test_stale_market_or_little_collateral_blocks_new_short(self):
         self.assertIsNone(self.order(market=replace(self.market, observed_at=self.now - 76)).order)
         self.assertIsNone(self.order(account=replace(self.account, available=D("1100"))).order)
+        buffer = replace(self.account, available=D("1175"))
+        self.assertEqual(self.order(account=buffer).detail, "Insufficient free margin for the proposed short")
 
     def test_large_basis_and_other_orders_block_execution(self):
         self.assertIsNone(self.order(lp=replace(self.lp, equity_price=D(54))).order)
@@ -51,6 +53,19 @@ class StrategyTests(unittest.TestCase):
     def test_liquidity_limits_order_and_results_round_to_lot(self):
         market = replace(self.market, bids=((D(50), D("0.5919")),))
         self.assertEqual(self.order(market=market).order.quantity, D(".591"))
+
+    def test_order_cap_uses_upper_price_band_for_sell_and_limit_for_buy(self):
+        risk = replace(self.risk, max_order_usd=D(10))
+        sell = choose_order(self.lp, self.market, self.account, D(1), risk, self.now).order
+        self.assertEqual(sell.quantity, D(".153"))
+        self.assertLessEqual(sell.quantity * self.market.max_price, risk.max_order_usd)
+        smaller_lot = replace(self.market, min_qty=D(".16"))
+        self.assertIsNone(choose_order(self.lp, smaller_lot, self.account, D(1), risk, self.now).order)
+
+        account = replace(self.account, quantity=D(-52))
+        buy = choose_order(self.lp, self.market, account, D(1), risk, self.now).order
+        self.assertEqual(buy.quantity, D(".199"))
+        self.assertLessEqual(buy.quantity * buy.price, risk.max_order_usd)
 
     def test_same_stock_pools_are_aggregated_and_individually_checked(self):
         extra = replace(self.lp, shares=D(1))

@@ -227,7 +227,7 @@ class Worker:
                 elif gross + projected_additions + addition > self.cfg.max_portfolio_short_usd:
                     decision = Decision("Order would exceed the shared short cap")
                 else:
-                    reserve = addition * asset.risk.reserve_fraction
+                    reserve = order.quantity * market.max_price * asset.risk.reserve_fraction
             if decision.order is None:
                 self.store.cycle(hour, decision.detail, now, symbol=symbol)
                 continue

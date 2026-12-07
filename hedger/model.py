@@ -156,17 +156,17 @@ def choose_order(lp, market, account, shares_per_unit, risk, now=None, other_poo
 
     if not market.min_price <= price <= market.max_price:
         return Decision("Limit price outside QFEX price bands")
-    reference_price = max(price, ask)
+    max_fill_price = market.max_price if side == "SELL" else price
     quantity = round_step(
-        min(abs(adjustment), depth, risk.max_order_usd / reference_price, market.max_qty),
+        min(abs(adjustment), depth, risk.max_order_usd / max_fill_price, market.max_qty),
         market.lot,
     )
     if quantity < market.min_qty or quantity <= 0:
         return Decision("Order below minimum size at the available depth")
     if side == "SELL":
-        if (-account.quantity + quantity) * reference_price > risk.max_short_usd:
+        if (-account.quantity + quantity) * ask > risk.max_short_usd:
             return Decision("Order would exceed the short cap")
-        reserve = quantity * reference_price * risk.reserve_fraction
+        reserve = quantity * max_fill_price * risk.reserve_fraction
         if account.available - reserve < risk.min_free_margin_usd:
             return Decision("Insufficient free margin for the proposed short")
     return Decision("Hedge adjustment", Order(side, quantity, price))

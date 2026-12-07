@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.pilot-state/
+.env*
+*.local.toml
+*.sqlite3*
+*.log
+credentials/
+qfex-public-key
+qfex-secret-key
+.DS_Store
